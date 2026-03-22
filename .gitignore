@@ -1,0 +1,21 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+
+# Environment
+.env
+
+# Node
+node_modules/
+build/
+
+# Docker
+*.log
+
+# IDE
+.vscode/
+.idea/
