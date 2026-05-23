@@ -6,6 +6,7 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, curren
 from flask_bcrypt import Bcrypt
 from flask_socketio import SocketIO
 import os
+from insight_tracker import InsightTracker
 
 # Basic Setup
 app = Flask(__name__)
@@ -19,6 +20,12 @@ app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL','postgresq
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 # Initialize the database
 db = SQLAlchemy(app)
+
+# InsightStream tracking
+tracker = InsightTracker(
+    api_url=os.environ.get("INSIGHTSTREAM_URL", "http://localhost:8000"),
+    project_id="votechain"
+)
 
 # init bcrypt and loginmanager
 bcrypt = Bcrypt(app)
@@ -87,6 +94,11 @@ def register_voter():
     new_voter = Voter(voter_id=data['voter_id'], name=data['name'])
     db.session.add(new_voter)
     db.session.commit()
+    tracker.track_sync(
+        event_name="voter_registered",
+        properties={"name": data['name']},
+        user_id=data['voter_id'],
+    )
     return jsonify({'message': 'Voter registered successfully'}), 201
 
 @app.route('/authenticate', methods=['POST'])
@@ -100,6 +112,11 @@ def authenticate_voter():
         return jsonify({'message': 'Voter not found'}), 404
     if voter.has_voted:
         return jsonify({'message': 'Voter has already voted'}), 403
+    tracker.track_sync(
+        event_name="authenticate",
+        properties={},
+        user_id=data['voter_id'],
+    )
     return jsonify({'message': 'Authentication successful, proceed to vote'}), 200
 
 @app.route('/vote', methods=['POST'])
@@ -131,6 +148,11 @@ def cast_vote():
     except Exception as e:
         db.session.rollback()
         return jsonify({'message': 'An error occurred while casting the vote', 'error': str(e)}), 500
+    tracker.track_sync(
+        event_name="vote_cast",
+        properties={"candidate_id": data['candidate_id']},
+        user_id=data['voter_id'],
+    )
     return jsonify({'message': 'Vote cast successfully'}), 201
 
 @app.route('/results', methods=['GET'])
